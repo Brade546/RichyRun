@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ричи и Луна VR</title>
+<style>body{margin:0;background:#9fc4df;font:18px sans-serif}p{position:fixed;top:12px;left:12px;right:12px;text-align:center}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<p>Открой в браузере Quest 3 и нажми ENTER VR. Отталкивайся лапами. Y: позвать или убрать Луну.</p>
+<script type="module">
+import * as THREE from 'three';
+import {VRButton} from 'addons/webxr/VRButton.js';
+
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setSize(innerWidth,innerHeight); R.xr.enabled=true;
+R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;
+document.body.append(R.domElement,VRButton.createButton(R));
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9fc4df);
+scene.fog=new THREE.Fog(0x9fc4df,25,75);
+const cam=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,200);
+const rig=new THREE.Group(); rig.add(cam); scene.add(rig);
+cam.position.set(0,1.4,0);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x4a3b28,1.4));
+const sun=new THREE.DirectionalLight(0xffe4b8,2.4);
+sun.position.set(18,30,12); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32});
+scene.add(sun);
+
+function tex(base,dark,rep,sx=2,sy=2){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d'); g.fillStyle=base; g.fillRect(0,0,256,256);
+  for(let i=0;i<5000;i++){g.fillStyle=Math.random()<.5?dark:'#ffffff18';g.fillRect(Math.random()*256,Math.random()*256,sx,sy*(1+Math.random()*3));}
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep,rep); t.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({map:t,roughness:.95});
+}
+const grass=tex('#56753a','#2f471f88',40), bark=tex('#6b4a30','#2e1d1088',2,3,14), wood=tex('#a57a4c','#5a3b2088',1,30,2), stone=tex('#85857f','#4a4a4688',2,4,4), leaf=tex('#3d6b30','#1c3a1699',3,6,3);
+
+const solids=[];
+function mesh(geo,mat,x,y,z,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
+function box(x,y,z,w,h,d,mat=wood){mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z);solids.push({t:0,c:V(x,y,z),h:V(w/2,h/2,d/2)});}
+function cyl(x,y,z,r,h,mat=bark){mesh(new THREE.CylinderGeometry(r,r,h,20),mat,x,y,z);solids.push({t:1,c:V(x,y,z),r,h:h/2});}
+function rock(x,y,z,r){mesh(new THREE.IcosahedronGeometry(r,3),stone,x,y,z);solids.push({t:2,c:V(x,y,z),r});}
+
+mesh(new THREE.BoxGeometry(60,10,60),grass,0,-5,0);
+solids.push({t:0,c:V(0,-5,0),h:V(30,5,30)});
+for(const [x,z,w,d] of [[0,-30,62,2],[0,30,62,2],[-30,0,2,62],[30,0,2,62]]) box(x,3,z,w,6,d,stone);
+// большие деревья, по которым можно лазить
+for(const [x,z] of [[-6,-7],[7,-9],[-11,5],[12,8],[-18,-16],[19,-18],[-20,18],[5,19]]){
+  cyl(x,4,z,.6,8);
+  for(let i=0;i<3;i++) mesh(new THREE.IcosahedronGeometry(2.3-i*.4,2),leaf,x+Math.sin(i*4),8+i*1.1,z+Math.cos(i*3));
+  box(x+1.1,2.4,z,1.4,.25,1.4);
+}
+// лестница из пней и домики на деревьях с мостом
+for(let i=0;i<6;i++) cyl(-6+i*.15,(i+1)*.25,1-i*1.15,.45,(i+1)*.5);
+box(-4.3,3,-7,3,.3,3); box(8.7,3,-9,3,.3,3);
+for(let i=0;i<11;i++) box(-2.3+i*.92,2.95,-7-i*.2,.75,.15,1.6);
+// камни, стенки, туннель, парящие площадки
+for(const [x,z,r] of [[4,4,1],[5.6,5.2,1.5],[-9,-2,.9],[14,-3,1.8],[-15,11,1.4],[0,13,.8]]) rock(x,r*.4,z,r);
+box(10,1,1,.5,2,6); box(13,1.5,1,.5,3,6);
+box(-13,.7,-7,.3,1.4,5,stone); box(-11,.7,-7,.3,1.4,5,stone); box(-12,1.55,-7,2.6,.3,5,stone);
+for(let i=0;i<6;i++) box(18-i*.4,1+i*.55,6-i*2.6,1.6,.3,1.6);
+for(let i=0;i<5;i++) cyl(-4+i*2.2,1.2,9,.25,2.4);
+
+function makeDog(o){
+  const g=new THREE.Group();
+  const m=c=>new THREE.MeshStandardMaterial({color:c,roughness:1});
+  const white=m(0xeee9df), head=m(o.head), ear=m(o.ear), black=m(0x15100d), eye=m(0x2a150a);
+  const ball=(mat,x,y,z,sx,sy,sz,p=g)=>{const b=mesh(new THREE.SphereGeometry(1,20,14),mat,x,y,z,p);b.scale.set(sx,sy,sz);return b;};
+  ball(white,0,.48,-.08,.19,.19,.34); ball(white,0,.55,.16,.18,.22,.18); ball(white,0,.7,.25,.11,.2,.11);
+  ball(head,0,.89,.3,.165,.155,.16);
+  ball(white,0,.93,.425,o.blaze,.11,.04);
+  ball(white,0,.84,.45,.085,.07,.13); ball(black,0,.865,.575,.042,.033,.032);
+  for(const s of [-1,1]){
+    ball(eye,s*.07,.915,.442,.026,.027,.02); ball(white,s*.063,.925,.462,.006,.006,.004);
+    if(o.tan) ball(m(0xb58a55),s*.07,.96,.43,.032,.014,.02);
+    const e=ball(ear,s*o.ex,o.ey,.27,o.ew,o.eh,.028); e.rotation.z=s*o.tilt;
+  }
+  const collar=mesh(new THREE.TorusGeometry(.115,.013,8,24),m(o.collar),0,.72,.25,g); collar.rotation.x=1.9;
+  g.legs=[];
+  for(const x of [-.12,.12]) for(const z of [.2,-.29]){
+    const l=new THREE.Group(); l.position.set(x,.46,z); g.add(l);
+    mesh(new THREE.CylinderGeometry(.055,.038,.42,10),white,0,-.21,0,l);
+    ball(white,0,-.42,.035,.055,.04,.08,l); g.legs.push(l);
+  }
+  g.tail=mesh(new THREE.CylinderGeometry(.015,.035,.28,8),white,0,.67,-.43,g); g.tail.rotation.x=-.6;
+  scene.add(g); return g;
+}
+const luna=makeDog({head:0x6f624d,ear:0x4c4133,blaze:.038,tan:true,ex:.21,ey:1.01,ew:.13,eh:.065,tilt:.4,collar:0xb8bcc0});
+luna.visible=false;
+// Ричи сидит на пне у старта, чтобы на него можно было посмотреть
+const richi=makeDog({head:0x96592a,ear:0x533018,blaze:.014,ex:.165,ey:.95,ew:.07,eh:.1,tilt:.75,collar:0x8a8260});
+cyl(2,.3,-2.5,.5,.6); richi.position.set(2,.6,-2.5); richi.rotation.y=-.6;
+
+// лапы и грудь игрока (Ричи)
+const fur=new THREE.MeshStandardMaterial({color:0xeee9df,roughness:1});
+function makePaw(){
+  const p=new THREE.Group(); scene.add(p);
+  mesh(new THREE.SphereGeometry(.09,20,14),fur,0,0,0,p);
+  for(let i=0;i<4;i++) mesh(new THREE.SphereGeometry(.033,12,8),fur,-.063+i*.042,-.015,-.075,p);
+  p.arm=mesh(new THREE.CylinderGeometry(.045,.065,1,12),fur,0,0,0);
+  return p;
+}
+const chest=mesh(new THREE.SphereGeometry(.17,20,14),fur,0,0,0); chest.scale.set(1,1.3,.8);
+
+const hands=[0,1].map(i=>{
+  const grip=R.xr.getControllerGrip(i); rig.add(grip);
+  const h={grip,paw:makePaw(),pos:V(),anchor:null,src:null};
+  grip.addEventListener('connected',e=>h.src=e.data);
+  grip.addEventListener('disconnected',()=>h.src=null);
+  return h;
+});
+
+function sdf(s,p,r){
+  const d=p.clone().sub(s.c);
+  if(s.t===2){const l=d.length();return {d:l-s.r-r,n:d.normalize()};}
+  if(s.t===0){
+    const q=[Math.abs(d.x)-s.h.x,Math.abs(d.y)-s.h.y,Math.abs(d.z)-s.h.z];
+    const i=q.indexOf(Math.max(...q)), n=V();
+    n.setComponent(i,Math.sign(d.getComponent(i))||1);
+    return {d:q[i]-r,n};
+  }
+  const rad=Math.hypot(d.x,d.z), side=rad-s.r, cap=Math.abs(d.y)-s.h;
+  return side>cap?{d:side-r,n:V(d.x/(rad||1),0,d.z/(rad||1))}:{d:cap-r,n:V(0,Math.sign(d.y)||1,0)};
+}
+// выталкивает сферу из всех препятствий, возвращает нормаль касания
+function push(p,r){
+  let n=null;
+  for(const s of solids){const c=sdf(s,p,r);if(c.d<0){p.addScaledVector(c.n,-c.d);n=c.n;}}
+  return n;
+}
+
+let audio;
+function sound(f,dur,type='triangle',vol=.15){
+  audio??=new AudioContext(); audio.resume();
+  const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime;
+  o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(f*.5,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t+dur);
+}
+const buzz=(h,p,ms)=>h.src?.gamepad?.hapticActuators?.[0]?.pulse(p,ms);
+
+const vel=V(), history=[], lunaVel=V();
+let wasAnchored=false, yHeld=false, barkT=0, step=0, last=0, lunaGround=false;
+const headWorld=()=>cam.position.clone().add(rig.position);
+
+function spawnLuna(){
+  const h=headWorld();
+  luna.position.set(h.x>0?h.x-9:h.x+9,4,h.z>0?h.z-6:h.z+6);
+  lunaVel.set(0,0,0); sound(420,.18,'sawtooth');
+}
+
+function physics(dt){
+  const head=cam.position, shoulder=head.clone().add(V(0,-.25,0));
+  const move=V(); let count=0;
+  for(const h of hands){
+    const on=h.grip.visible&&h.src;
+    h.paw.visible=h.paw.arm.visible=!!on;
+    if(!on){h.anchor=null;continue;}
+    const arm=h.grip.position.clone().sub(shoulder).multiplyScalar(1.45).clampLength(0,1.5);
+    const target=shoulder.clone().add(arm).add(rig.position);
+    if(h.anchor){
+      const d=target.clone().sub(h.anchor.p);
+      if(d.dot(h.anchor.n)>.004||d.length()>1) h.anchor=null;
+    }
+    if(!h.anchor){
+      // идём мелкими шагами, чтобы лапа не пролетала сквозь стены
+      const from=h.pos.distanceTo(target)>1.5?target.clone():h.pos.clone();
+      const steps=Math.ceil(from.distanceTo(target)/.05)||1;
+      const p=V();
+      for(let i=1;i<=steps;i++){
+        p.lerpVectors(from,target,i/steps);
+        const n=push(p,.09);
+        if(n){h.anchor={p:p.clone(),n};const s=Math.min(vel.length()/5+.2,1);buzz(h,s,30);sound(90+Math.random()*30,.08,'triangle',.2*s);break;}
+      }
+      h.pos.copy(h.anchor?h.anchor.p:target);
+    }
+    if(h.anchor){h.pos.copy(h.anchor.p);move.add(h.anchor.p).sub(target);count++;}
+  }
+  if(count){
+    move.divideScalar(count); rig.position.add(move);
+    vel.copy(move).divideScalar(dt).clampLength(0,7);
+    history.push(vel.clone()); if(history.length>8) history.shift();
+  }else{
+    if(wasAnchored&&history.length){
+      vel.set(0,0,0); history.forEach(v=>vel.add(v));
+      vel.divideScalar(history.length).multiplyScalar(1.2).clampLength(0,7);
+      history.length=0;
+    }
+    vel.y-=9.8*dt; rig.position.addScaledVector(vel,dt);
+  }
+  wasAnchored=count>0;
+  // тело: голова не проходит сквозь стены и держится над опорой
+  const p=headWorld(), before=p.clone();
+  const n=push(p,.22);
+  for(const [dy,r] of [[-.3,.18],[-.55,.12]]){
+    const low=p.clone().add(V(0,dy,0)), old=low.clone();
+    if(push(low,r)) p.add(low.sub(old));
+  }
+  const fix=p.clone().sub(before);
+  rig.position.add(fix);
+  if(fix.lengthSq()>1e-8){const u=(n??fix.clone()).normalize(), into=vel.dot(u); if(into<0) vel.addScaledVector(u,-into); if(u.y>.7){vel.x*=.9;vel.z*=.9;}}
+
+  for(const h of hands){
+    h.paw.position.copy(h.pos); h.paw.quaternion.copy(h.grip.quaternion);
+    const sh=shoulder.clone().add(rig.position), dir=h.pos.clone().sub(sh), len=dir.length();
+    h.paw.arm.position.copy(sh).addScaledVector(dir,.5);
+    h.paw.arm.scale.set(1,Math.max(len,.01),1);
+    h.paw.arm.quaternion.setFromUnitVectors(V(0,1,0),dir.normalize());
+  }
+  const f=V(0,0,-1).applyQuaternion(cam.quaternion); f.y=0; f.normalize();
+  chest.position.copy(headWorld()).addScaledVector(f,-.14); chest.position.y-=.45;
+}
+
+function chase(dt,t){
+  if(!luna.visible) return;
+  const to=headWorld().sub(luna.position), flat=Math.hypot(to.x,to.z);
+  const k=Math.min(1,dt*5);
+  lunaVel.x+=(to.x/(flat||1)*3.3-lunaVel.x)*k;
+  lunaVel.z+=(to.z/(flat||1)*3.3-lunaVel.z)*k;
+  lunaVel.y-=9.8*dt;
+  luna.position.addScaledVector(lunaVel,dt);
+  const c=luna.position.clone().add(V(0,.35,0)), old=c.clone(), n=push(c,.35);
+  luna.position.add(c.sub(old));
+  if(n){
+    if(n.y>.7){lunaVel.y=0;lunaGround=true;}
+    else if(lunaGround||lunaVel.y<2){lunaVel.y=4.5;lunaGround=false;}
+  }
+  if(lunaGround&&to.y>1.2&&flat<3){lunaVel.y=Math.min(7,Math.sqrt(19.6*to.y));lunaGround=false;}
+  luna.rotation.y=Math.atan2(to.x,to.z);
+  luna.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*16+(i===0||i===3?0:Math.PI))*.7);
+  luna.tail.rotation.z=Math.sin(t*14)*.5;
+  if((barkT-=dt)<0&&flat<12){barkT=1.5+Math.random()*2;sound(480,.12,'sawtooth',Math.max(.03,.2-flat*.015));}
+  if(headWorld().distanceTo(luna.position.clone().add(V(0,.8,0)))<.7){
+    hands.forEach(h=>buzz(h,1,400)); sound(600,.4,'square'); spawnLuna();
+  }
+}
+
+R.setAnimationLoop(ms=>{
+  const dt=Math.min((ms-last)/1000,1/30)||1/72; last=ms; const t=ms/1000;
+  if(R.xr.isPresenting){
+    R.xr.updateCamera(cam);
+    const y=!!hands.find(h=>h.src?.handedness==='left')?.src.gamepad?.buttons[5]?.pressed;
+    if(y&&!yHeld){luna.visible=!luna.visible;if(luna.visible)spawnLuna();}
+    yHeld=y;
+    physics(dt); chase(dt,t);
+    if(rig.position.y<-12){rig.position.set(0,0,0);vel.set(0,0,0);}
+  }else{cam.rotation.y=Math.sin(t*.2)*.6;}
+  richi.tail.rotation.z=Math.sin(t*8)*.4;
+  R.render(scene,cam);
+});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
