@@ -21,7 +21,7 @@ R.toneMapping=THREE.ACESFilmicToneMapping;
 document.body.append(R.domElement,VRButton.createButton(R));
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9fc4df);
-scene.fog=new THREE.Fog(0x9fc4df,25,75);
+scene.fog=new THREE.Fog(0x9fc4df,30,100);
 const cam=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,200);
 const rig=new THREE.Group(); rig.add(cam); scene.add(rig);
 cam.position.set(0,1.4,0);
@@ -43,13 +43,13 @@ const grass=tex('#56753a','#2f471f88',40), bark=tex('#6b4a30','#2e1d1088',2,3,14
 
 const solids=[];
 function mesh(geo,mat,x,y,z,parent=scene){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
-function box(x,y,z,w,h,d,mat=wood){mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z);solids.push({t:0,c:V(x,y,z),h:V(w/2,h/2,d/2)});}
-function cyl(x,y,z,r,h,mat=bark){mesh(new THREE.CylinderGeometry(r,r,h,20),mat,x,y,z);solids.push({t:1,c:V(x,y,z),r,h:h/2});}
-function rock(x,y,z,r){mesh(new THREE.IcosahedronGeometry(r,3),stone,x,y,z);solids.push({t:2,c:V(x,y,z),r});}
+function box(x,y,z,w,h,d,mat=wood){mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z);solids.push({t:0,c:V(x,y,z),h:V(w/2,h/2,d/2),k:mat===stone?'stone':'wood'});}
+function cyl(x,y,z,r,h,mat=bark){mesh(new THREE.CylinderGeometry(r,r,h,20),mat,x,y,z);solids.push({t:1,c:V(x,y,z),r,h:h/2,k:'wood'});}
+function rock(x,y,z,r){mesh(new THREE.IcosahedronGeometry(r,3),stone,x,y,z);solids.push({t:2,c:V(x,y,z),r,k:'stone'});}
 
-mesh(new THREE.BoxGeometry(60,10,60),grass,0,-5,0);
-solids.push({t:0,c:V(0,-5,0),h:V(30,5,30)});
-for(const [x,z,w,d] of [[0,-30,62,2],[0,30,62,2],[-30,0,2,62],[30,0,2,62]]) box(x,3,z,w,6,d,stone);
+mesh(new THREE.BoxGeometry(120,10,120),grass,0,-5,0);
+solids.push({t:0,c:V(0,-5,0),h:V(60,5,60),k:'grass'});
+for(const [x,z,w,d] of [[0,-60,122,2],[0,60,122,2],[-60,0,2,122],[60,0,2,122]]) box(x,3,z,w,6,d,stone);
 // большие деревья, по которым можно лазить
 for(const [x,z] of [[-6,-7],[7,-9],[-11,5],[12,8],[-18,-16],[19,-18],[-20,18],[5,19]]){
   cyl(x,4,z,.6,8);
@@ -67,6 +67,16 @@ box(-13,.7,-7,.3,1.4,5,stone); box(-11,.7,-7,.3,1.4,5,stone); box(-12,1.55,-7,2.
 for(let i=0;i<6;i++) box(18-i*.4,1+i*.55,6-i*2.6,1.6,.3,1.6);
 for(let i=0;i<5;i++) cyl(-4+i*2.2,1.2,9,.25,2.4);
 
+// дальний лес, скалы и брёвна
+let seed=7; const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+for(let i=0;i<60;i++){
+  const a=i*2.4, d=26+rnd()*30, x=Math.cos(a)*d, z=Math.sin(a)*d;
+  if(i%3===0) rock(x,.4,z,.8+rnd()*1.6);
+  else if(i%7===1) box(x,.5,z,4,.6,.6,bark);
+  else{cyl(x,3,z,.45,6); mesh(new THREE.IcosahedronGeometry(2,1),leaf,x,6.5,z);}
+}
+// будка Луны
+box(-39,.8,-40,.3,1.6,3); box(-35,.8,-40,.3,1.6,3); box(-37,.8,-41.5,4,1.6,.3); box(-37,1.75,-40,4.8,.3,3.6);
 function makeDog(o){
   const g=new THREE.Group();
   const m=c=>new THREE.MeshStandardMaterial({color:c,roughness:1});
@@ -97,20 +107,30 @@ luna.visible=false;
 const richi=makeDog({head:0x96592a,ear:0x533018,blaze:.014,ex:.165,ey:.95,ew:.07,eh:.1,tilt:.75,collar:0x8a8260});
 cyl(2,.3,-2.5,.5,.6); richi.position.set(2,.6,-2.5); richi.rotation.y=-.6;
 
-// лапы и грудь игрока (Ричи)
-const fur=new THREE.MeshStandardMaterial({color:0xeee9df,roughness:1});
+// тело и лапы игрока (Ричи)
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:1});
+const fur=mat(0xeee9df), pink=mat(0xd98c93), claw=mat(0x3a302a);
+function ball(m,x,y,z,sx,sy,sz,p){const b=mesh(new THREE.SphereGeometry(1,18,12),m,x,y,z,p);b.scale.set(sx,sy,sz);return b;}
 function makePaw(){
   const p=new THREE.Group(); scene.add(p);
-  mesh(new THREE.SphereGeometry(.09,20,14),fur,0,0,0,p);
-  for(let i=0;i<4;i++) mesh(new THREE.SphereGeometry(.033,12,8),fur,-.063+i*.042,-.015,-.075,p);
-  p.arm=mesh(new THREE.CylinderGeometry(.045,.065,1,12),fur,0,0,0);
+  ball(fur,0,0,0,.062,.042,.07,p); ball(pink,0,-.036,.008,.033,.012,.028,p);
+  p.toes=[];
+  for(let i=0;i<4;i++){
+    const t=new THREE.Group(); t.position.set(-.045+i*.03,-.006,-.045-(i===1||i===2?.012:0)); p.add(t);
+    ball(fur,0,0,-.022,.019,.022,.033,t); ball(pink,0,-.02,-.026,.011,.006,.015,t);
+    ball(claw,0,-.006,-.056,.005,.005,.013,t); p.toes.push(t);
+  }
+  p.arm=mesh(new THREE.CylinderGeometry(.034,.075,1,14),fur,0,0,0);
   return p;
 }
-const chest=mesh(new THREE.SphereGeometry(.17,20,14),fur,0,0,0); chest.scale.set(1,1.3,.8);
+const chest=new THREE.Group(); scene.add(chest);
+ball(fur,0,0,0,.24,.3,.2,chest); ball(fur,0,-.22,.2,.22,.23,.34,chest); ball(mat(0x96592a),0,-.12,.32,.19,.16,.22,chest);
+for(const s of [-1,1]){ball(fur,s*.2,-.33,.4,.09,.17,.14,chest); ball(fur,s*.21,-.52,.34,.055,.05,.1,chest);}
+ball(fur,0,-.08,.62,.035,.035,.18,chest).rotation.x=-.7;
 
 const hands=[0,1].map(i=>{
-  const grip=R.xr.getControllerGrip(i); rig.add(grip);
-  const h={grip,paw:makePaw(),pos:V(),anchor:null,src:null};
+  const grip=R.xr.getControllerGrip(i), aim=R.xr.getController(i); rig.add(grip,aim);
+  const h={grip,aim,paw:makePaw(),pos:V(),prev:V(),speed:0,anchor:null,src:null};
   grip.addEventListener('connected',e=>h.src=e.data);
   grip.addEventListener('disconnected',()=>h.src=null);
   return h;
@@ -131,11 +151,18 @@ function sdf(s,p,r){
 // выталкивает сферу из всех препятствий, возвращает нормаль касания
 function push(p,r){
   let n=null;
-  for(const s of solids){const c=sdf(s,p,r);if(c.d<0){p.addScaledVector(c.n,-c.d);n=c.n;}}
+  for(const s of solids){const c=sdf(s,p,r);if(c.d<0){p.addScaledVector(c.n,-c.d);n=c.n;push.kind=s.k;}}
   return n;
 }
 
-let audio;
+let audio=new AudioContext(); const clips={};
+for(const n of ['bark','growl']) fetch(n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>audio.decodeAudioData(b)).then(b=>clips[n]=b).catch(()=>{});
+function voice(n,vol){
+  audio.resume();
+  if(clips[n]){const s=audio.createBufferSource(), g=audio.createGain(); s.buffer=clips[n]; g.gain.value=vol; s.connect(g).connect(audio.destination); s.start(0,0,2);}
+  else if(n==='bark'){sound(520,.1,'sawtooth',vol*.3); setTimeout(()=>sound(430,.14,'square',vol*.2),140);}
+  else for(let i=0;i<8;i++) setTimeout(()=>sound(95+Math.random()*30,.12,'sawtooth',vol*.3),i*70);
+}
 function sound(f,dur,type='triangle',vol=.15){
   audio??=new AudioContext(); audio.resume();
   const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime;
@@ -143,7 +170,23 @@ function sound(f,dur,type='triangle',vol=.15){
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
   o.connect(g).connect(audio.destination); o.start(t); o.stop(t+dur);
 }
-const buzz=(h,p,ms)=>h.src?.gamepad?.hapticActuators?.[0]?.pulse(p,ms);
+function buzz(h,p,ms){
+  const g=h.src?.gamepad;
+  if(g?.hapticActuators?.[0]) g.hapticActuators[0].pulse(p,ms);
+  else g?.vibrationActuator?.playEffect('dual-rumble',{duration:ms,strongMagnitude:p,weakMagnitude:p});
+}
+const noise=audio.createBuffer(1,audio.sampleRate*.2,audio.sampleRate);
+noise.getChannelData(0).forEach((_,i,a)=>a[i]=(Math.random()*2-1)*Math.exp(-i/(a.length*.15)));
+function tap(kind,power){
+  audio.resume();
+  const [f,tone,type]={grass:[900,160,'lowpass'],wood:[1400,240,'lowpass'],stone:[2600,420,'bandpass']}[kind]??[1200,200,'lowpass'];
+  const src=audio.createBufferSource(), flt=audio.createBiquadFilter(), g=audio.createGain();
+  src.buffer=noise; src.playbackRate.value=.9+Math.random()*.2; flt.type=type; flt.frequency.value=f; g.gain.value=power;
+  src.connect(flt).connect(g).connect(audio.destination); src.start();
+  sound(tone,.07,'triangle',power*.4);
+}
+for(const e of ['pointerdown','click']) addEventListener(e,()=>audio.resume(),true);
+R.xr.addEventListener('sessionstart',()=>audio.resume());
 
 const vel=V(), history=[], lunaVel=V();
 let wasAnchored=false, yHeld=false, barkT=0, step=0, last=0, lunaGround=false;
@@ -152,7 +195,7 @@ const headWorld=()=>cam.position.clone().add(rig.position);
 function spawnLuna(){
   const h=headWorld();
   luna.position.set(h.x>0?h.x-9:h.x+9,4,h.z>0?h.z-6:h.z+6);
-  lunaVel.set(0,0,0); sound(420,.18,'sawtooth');
+  lunaVel.set(0,0,0); voice('bark',.8);
 }
 
 function physics(dt){
@@ -176,7 +219,7 @@ function physics(dt){
       for(let i=1;i<=steps;i++){
         p.lerpVectors(from,target,i/steps);
         const n=push(p,.09);
-        if(n){h.anchor={p:p.clone(),n};const s=Math.min(vel.length()/5+.2,1);buzz(h,s,30);sound(90+Math.random()*30,.08,'triangle',.2*s);break;}
+        if(n){h.anchor={p:p.clone(),n};const s=Math.min(vel.length()/5+.2,1);buzz(h,Math.min(1,.35+s*.65),40+s*60);tap(push.kind,.3+s*.7);break;}
       }
       h.pos.copy(h.anchor?h.anchor.p:target);
     }
@@ -207,14 +250,17 @@ function physics(dt){
   if(fix.lengthSq()>1e-8){const u=(n??fix.clone()).normalize(), into=vel.dot(u); if(into<0) vel.addScaledVector(u,-into); if(u.y>.7){vel.x*=.9;vel.z*=.9;}}
 
   for(const h of hands){
-    h.paw.position.copy(h.pos); h.paw.quaternion.copy(h.grip.quaternion);
+    h.paw.position.copy(h.pos); h.paw.quaternion.copy(h.aim.quaternion);
+    const b=h.src?.gamepad?.buttons, curl=b?Math.max(b[0]?.value??0,b[1]?.value??0):0;
+    h.paw.toes.forEach(t=>t.rotation.x=-curl*1.3);
+    const local=h.pos.clone().sub(rig.position); h.speed=local.distanceTo(h.prev)/dt; h.prev.copy(local);
     const sh=shoulder.clone().add(rig.position), dir=h.pos.clone().sub(sh), len=dir.length();
     h.paw.arm.position.copy(sh).addScaledVector(dir,.5);
     h.paw.arm.scale.set(1,Math.max(len,.01),1);
     h.paw.arm.quaternion.setFromUnitVectors(V(0,1,0),dir.normalize());
   }
   const f=V(0,0,-1).applyQuaternion(cam.quaternion); f.y=0; f.normalize();
-  chest.position.copy(headWorld()).addScaledVector(f,-.14); chest.position.y-=.45;
+  chest.position.copy(headWorld()).addScaledVector(f,-.18); chest.position.y-=.5; chest.rotation.y=Math.atan2(-f.x,-f.z);
 }
 
 function chase(dt,t){
@@ -235,20 +281,79 @@ function chase(dt,t){
   luna.rotation.y=Math.atan2(to.x,to.z);
   luna.legs.forEach((l,i)=>l.rotation.x=Math.sin(t*16+(i===0||i===3?0:Math.PI))*.7);
   luna.tail.rotation.z=Math.sin(t*14)*.5;
-  if((barkT-=dt)<0&&flat<12){barkT=1.5+Math.random()*2;sound(480,.12,'sawtooth',Math.max(.03,.2-flat*.015));}
-  if(headWorld().distanceTo(luna.position.clone().add(V(0,.8,0)))<.7){
-    hands.forEach(h=>buzz(h,1,400)); sound(600,.4,'square'); spawnLuna();
-  }
+  if((barkT-=dt)<0&&flat<12){barkT=1.5+Math.random()*2;voice('bark',Math.max(.1,1-flat*.07));}
+  if(headWorld().distanceTo(luna.position.clone().add(V(0,.8,0)))<.9) startFight();
 }
-
+const cv=document.createElement('canvas'); cv.width=1024; cv.height=192;
+const hudTex=new THREE.CanvasTexture(cv); hudTex.colorSpace=THREE.SRGBColorSpace;
+const hud=new THREE.Mesh(new THREE.PlaneGeometry(.9,.17),new THREE.MeshBasicMaterial({map:hudTex,transparent:true,depthTest:false}));
+hud.position.set(0,-.2,-1); hud.renderOrder=9; cam.add(hud);
+let hudT=0;
+function say(a,b='',sec=5){
+  const g=cv.getContext('2d'); g.clearRect(0,0,1024,192); g.fillStyle='#000a'; g.fillRect(0,0,1024,192);
+  g.fillStyle='#fff'; g.textAlign='center'; g.font='bold 46px sans-serif'; g.fillText(a,512,75); g.font='38px sans-serif'; g.fillText(b,512,145);
+  hudTex.needsUpdate=true; hud.visible=true; hudT=sec;
+}
+const boneMat=mat(0xfff3cf); boneMat.emissive.set(0x665522);
+const bones=[[-4.3,3.6,-7],[16,4.4,-7],[-12,.4,-7],[30,1,28],[-37,.5,-40]].map(([x,y,z])=>{
+  const g=new THREE.Group(); g.position.set(x,y,z); scene.add(g);
+  mesh(new THREE.CylinderGeometry(.05,.05,.35,8),boneMat,0,0,0,g).rotation.z=Math.PI/2;
+  for(const a of [-1,1]) for(const b of [-1,1]) ball(boneMat,a*.19,b*.05,0,.07,.07,.07,g);
+  mesh(new THREE.CylinderGeometry(.03,.03,5,6),new THREE.MeshBasicMaterial({color:0xffdd66,transparent:true,opacity:.35}),0,3,0,g);
+  return g;
+});
+const toy=mesh(new THREE.SphereGeometry(.18,24,16),mat(0xd8342c),-37,.3,-40); toy.visible=false;
+let found=0, fight=null, finale=false, won=false, started=false;
+function startFight(){
+  if(fight) return;
+  const f=V(0,0,-1).applyQuaternion(cam.quaternion); f.y=0; f.normalize();
+  luna.position.copy(headWorld()).addScaledVector(f,1); luna.position.y-=.85;
+  fight={luna:finale?10:5,me:3,bite:2.5,cool:0};
+  lunaVel.set(0,0,0); voice('growl',1);
+  say('Драка с Луной! Бей лапами по морде','Быстрые удары. Твои жизни: 3',4);
+}
+function endFight(win){
+  fight=null; luna.rotation.x=0; luna.visible=false;
+  if(!win){rig.position.set(0,0,0); vel.set(0,0,0); say('Луна победила…','Ты снова у старта. Y: реванш'); return;}
+  if(finale){won=true; toy.position.copy(headWorld()).add(V(0,-.5,-1)); say('Мячик снова твой!','Луна сдалась. Конец истории, Ричи!',12);}
+  else say('Луна убежала!','Собирай косточки дальше. Y: позвать Луну');
+}
+function doFight(dt,t){
+  const to=headWorld().sub(luna.position);
+  luna.rotation.set(-.35-Math.max(0,.6-fight.bite)*.8,Math.atan2(to.x,to.z),0,'YXZ');
+  const face=luna.localToWorld(V(0,.85,.4));
+  fight.cool-=dt; fight.bite-=dt;
+  for(const h of hands) if(fight.cool<0&&h.speed>1.3&&h.pos.distanceTo(face)<.4){
+    fight.luna--; fight.cool=.5; fight.bite=Math.max(fight.bite,1.2); buzz(h,1,120); voice('bark',.6);
+    say('Попал!','Луне осталось: '+fight.luna,1.5);
+  }
+  if(fight.bite<0){fight.bite=1.8+Math.random(); fight.me--; voice('growl',1); hands.forEach(h=>buzz(h,.8,250)); say('Луна цапнула!','Твои жизни: '+fight.me,1.5);}
+  if(to.length()>3){const d=to.normalize(); luna.position.addScaledVector(d,dt*3);}
+  luna.legs.forEach((l,i)=>l.rotation.x=i%2?0:Math.sin(t*12+i)*.8);
+  if(fight.luna<=0) endFight(true); else if(fight.me<=0) endFight(false);
+}
+function story(dt,t){
+  if(!started){started=true; say('Луна стащила твой красный мячик!','Найди 5 косточек по золотым лучам. Y: Луна',8);}
+  if((hudT-=dt)<0) hud.visible=false;
+  for(const b of bones){
+    b.rotation.y=t;
+    if(b.visible&&[headWorld(),...hands.map(h=>h.pos)].some(p=>p.distanceTo(b.position)<.7)){
+      b.visible=false; found++; sound(900,.3,'sine',.3);
+      if(found<5){say('Косточка '+found+' из 5',found===2?'Луна учуяла тебя!':''); if(found===2){luna.visible=true; spawnLuna();}}
+      else{finale=true; toy.visible=true; luna.visible=true; spawnLuna(); say('Все косточки! Луна идёт с мячиком','Победи её в последней драке',7);}
+    }
+  }
+  if(finale&&!won) toy.position.copy(luna.position).add(V(0,1.25,0));
+}
 R.setAnimationLoop(ms=>{
   const dt=Math.min((ms-last)/1000,1/30)||1/72; last=ms; const t=ms/1000;
   if(R.xr.isPresenting){
     R.xr.updateCamera(cam);
     const y=!!hands.find(h=>h.src?.handedness==='left')?.src.gamepad?.buttons[5]?.pressed;
-    if(y&&!yHeld){luna.visible=!luna.visible;if(luna.visible)spawnLuna();}
+    if(y&&!yHeld&&!fight){luna.visible=!luna.visible;if(luna.visible)spawnLuna();}
     yHeld=y;
-    physics(dt); chase(dt,t);
+    physics(dt); if(fight) doFight(dt,t); else chase(dt,t); story(dt,t);
+    sun.position.copy(rig.position).add(V(18,30,12)); sun.target.position.copy(rig.position); sun.target.updateMatrixWorld();
     if(rig.position.y<-12){rig.position.set(0,0,0);vel.set(0,0,0);}
   }else{cam.rotation.y=Math.sin(t*.2)*.6;}
   richi.tail.rotation.z=Math.sin(t*8)*.4;
